@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aula 12: Praticando Loops — Prof. Adriana</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Segoe UI, Arial, sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 20px 12px 32px;
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; top: 16px; left: 50%;
+      transform: translateX(-50%) translateY(-90px);
+      background: #fff; border: 1px solid #ccc;
+      border-radius: 12px; padding: 10px 22px;
+      font-size: 14px; font-weight: 500;
+      box-shadow: 0 4px 18px rgba(0,0,0,.12);
+      transition: transform .35s cubic-bezier(.22,1,.36,1);
+      z-index: 200; white-space: nowrap; color: #333;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    #toast.ok  { border-color: #4a9c2e; color: #2e6b18; }
+    #toast.err { border-color: #c0392b; color: #922b21; }
+
+    /* ── Wrapper ── */
+    .card {
+      background: #fff;
+      border: 1px solid #d8dde6;
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 860px;
+    }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 16px; }
+    .score-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #f5f7fa; border: 1px solid #d0d5dd;
+      border-radius: 999px; padding: 6px 18px;
+      font-size: 14px; color: #555; margin-bottom: 10px;
+    }
+    .score-pill strong { color: #1a1a2e; font-size: 18px; }
+    .prog-wrap {
+      background: #e9ecef; border-radius: 999px;
+      height: 7px; overflow: hidden; margin-bottom: 10px;
+    }
+    .prog-bar { height: 100%; background: #3b82f6; width: 0%; transition: width .4s; }
+    .dots { display: flex; gap: 6px; justify-content: center; }
+    .dot {
+      width: 30px; height: 7px; border-radius: 999px;
+      background: #e9ecef; border: 1px solid #d0d5dd; transition: background .3s;
+    }
+    .dot.done   { background: #3b82f6; border-color: #1d4ed8; }
+    .dot.active { background: #f59e0b; border-color: #b45309; }
+
+    /* ── Stages ── */
+    .stage { display: none; }
+    .stage.active { display: block; }
+
+    .task-card {
+      background: #f9fafb;
+      border: 1px solid #e2e6ea;
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .tag {
+      display: inline-block; font-size: 11px; font-weight: 600;
+      letter-spacing: .6px; text-transform: uppercase;
+      border-radius: 6px; padding: 3px 10px; margin-bottom: 10px;
+    }
+    .tag-manual { background: #fef3e2; color: #92400e; }
+    .tag-auto   { background: #dbeafe; color: #1e3a8a; }
+
+    .task-desc { font-size: 15px; color: #333; line-height: 1.6; }
+    .task-desc strong { font-weight: 600; }
+
+    /* ── Canvas ── */
+    .canvas-area {
+      display: flex; flex-wrap: wrap;
+      justify-content: center; align-items: flex-end; gap: 5px;
+      background: #f1f5f9; border: 1.5px dashed #b0bec5;
+      border-radius: 10px; padding: 16px; margin-top: 14px; min-height: 110px;
+    }
+    .ripa {
+      width: 26px; height: 88px; border-radius: 4px 4px 0 0;
+      background: #cbd5e1; border: 1px solid #94a3b8;
+      cursor: pointer; transition: background .2s, transform .1s, border-color .2s;
+      flex-shrink: 0;
+    }
+    .ripa:hover { transform: scaleY(1.05); }
+    .ripa.tijolo { width: 62px; height: 30px; border-radius: 3px; }
+    .ripa.orange { background: #fb923c; border-color: #c2410c; cursor: default; }
+    .ripa.blue   { background: #3b82f6; border-color: #1d4ed8; cursor: default; }
+
+    /* ── Loop box ── */
+    .loop-box {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: #eef2ff; border: 1px solid #c7d2fe;
+      border-radius: 10px; padding: 14px 16px; margin-top: 14px;
+      font-size: 15px; color: #1e293b;
+    }
+    .kw {
+      font-family: Consolas, 'Courier New', monospace; font-size: 13px;
+      background: #c7d2fe; color: #1e3a8a;
+      border-radius: 6px; padding: 3px 9px;
+    }
+    .loop-input {
+      width: 68px; font-size: 18px; text-align: center;
+      border: 1.5px solid #a5b4fc; border-radius: 8px; padding: 4px 6px;
+      background: #fff; color: #1a1a2e; outline: none;
+    }
+    .loop-input:focus { border-color: #3b82f6; }
+    .loop-input.wrong { border-color: #ef4444; animation: shake .3s; }
+    @keyframes shake {
+      0%,100%{ transform: translateX(0); }
+      25%{ transform: translateX(-6px); }
+      75%{ transform: translateX(6px); }
+    }
+    .action-hint { font-size: 13px; color: #64748b; }
+
+    .btn {
+      background: #3b82f6; color: #fff; border: none;
+      padding: 9px 20px; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      transition: background .2s;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .btn:disabled { background: #93c5fd; cursor: default; }
+
+    /* ── Fim ── */
+    .fim {
+      text-align: center; padding: 2.5rem 1rem;
+    }
+    .fim-icon { font-size: 52px; margin-bottom: 12px; }
+    .fim-title { font-size: 24px; font-weight: 700; color: #1a1a2e; margin-bottom: 6px; }
+    .fim-sub { font-size: 15px; color: #555; margin-bottom: 1.5rem; line-height: 1.6; }
+    .btn-restart {
+      background: #f1f5f9; color: #333; border: 1px solid #d0d5dd;
+      padding: 9px 22px; border-radius: 8px; font-size: 14px; cursor: pointer;
+    }
+    .btn-restart:hover { background: #e2e8f0; }
+
+    footer {
+      text-align: center; font-size: 12px; color: #888;
+      padding-top: 14px; border-top: 1px solid #e8eaed; margin-top: 16px;
+    }
+
+    /* ── Quiz ── */
+    .quiz-progress {
+      font-size: 12px; color: #888; text-align: right;
+      margin-bottom: 6px; font-weight: 600;
+    }
+    .quiz-pergunta {
+      font-size: 16px; font-weight: 600; color: #1a1a2e;
+      line-height: 1.5; margin-bottom: 14px;
+    }
+    .quiz-opcoes { display: flex; flex-direction: column; gap: 8px; }
+    .quiz-opt {
+      background: #fff; border: 1.5px solid #d0d5dd;
+      border-radius: 10px; padding: 12px 16px;
+      font-size: 14px; color: #333; cursor: pointer;
+      text-align: left; transition: border-color .2s, background .2s;
+      line-height: 1.4;
+    }
+    .quiz-opt:hover:not(:disabled) { border-color: #3b82f6; background: #eff6ff; }
+    .quiz-opt:disabled { cursor: default; }
+    .quiz-opt.certa  { border-color: #16a34a; background: #f0fdf4; color: #14532d; }
+    .quiz-opt.errada { border-color: #dc2626; background: #fef2f2; color: #7f1d1d; }
+    .quiz-opt.neutra { border-color: #d0d5dd; background: #f9fafb; color: #888; }
+    .quiz-feedback {
+      margin-top: 12px; padding: 10px 14px;
+      border-radius: 8px; font-size: 13px; line-height: 1.5;
+      display: none;
+    }
+    .quiz-feedback.ok  { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .quiz-feedback.err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .btn-prox {
+      margin-top: 14px; background: #3b82f6; color: #fff; border: none;
+      padding: 9px 22px; border-radius: 8px; font-size: 14px;
+      font-weight: 600; cursor: pointer; display: none;
+    }
+    .btn-prox:hover { background: #1d4ed8; }
+  </style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<div class="card">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="score-pill">Nota: <strong id="score">10,0</strong> / 10</div>
+    <div class="prog-wrap"><div class="prog-bar" id="prog"></div></div>
+    <div class="dots">
+      <div class="dot active" id="dot0"></div>
+      <div class="dot" id="dot1"></div>
+      <div class="dot" id="dot2"></div>
+      <div class="dot" id="dot3"></div>
+      <div class="dot" id="dot4"></div>
+    </div>
+    <p style="font-size:13px; color:#777; margin-top:8px; font-weight:600;">
+      Aula 12 — Repetição (Loops)
+    </p>
+  </div>
+
+  <!-- Fase 1 Manual -->
+  <div id="f1m" class="stage active">
+    <div class="task-card">
+      <span class="tag tag-manual">Atividade 1 — Manual</span>
+      <p class="task-desc">Clique em cada uma das <strong>5 ripas</strong> para pintar a cerca de <strong>laranja</strong>, uma por uma.</p>
+      <div class="canvas-area" id="area-f1m"></div>
+    </div>
+  </div>
+
+  <!-- Fase 1 Auto -->
+  <div id="f1a" class="stage">
+    <div class="task-card">
+      <span class="tag tag-auto">Atividade 2 — Loop</span>
+      <p class="task-desc">Agora temos <strong>20 ripas</strong>. Imagine clicar em cada uma! Use o loop e diga quantas vezes repetir:</p>
+      <div class="loop-box">
+        <span class="kw">REPITA</span>
+        <input class="loop-input" type="number" id="v1" placeholder="?" min="1" max="100">
+        <span class="kw">VEZES</span>
+        <span class="action-hint">{ 🖌️ pintar laranja }</span>
+        <button class="btn" id="btn-v1" onclick="runLoop('v1', 20, 'f1a', 'f2m', 'orange')">Executar</button>
+      </div>
+      <div class="canvas-area" id="area-v1"></div>
+    </div>
+  </div>
+
+  <!-- Fase 2 Manual -->
+  <div id="f2m" class="stage">
+    <div class="task-card">
+      <span class="tag tag-manual">Atividade 3 — Manual</span>
+      <p class="task-desc">Clique em cada um dos <strong>6 tijolos</strong> para pintá-los de <strong>azul</strong>.</p>
+      <div class="canvas-area" id="area-f2m"></div>
+    </div>
+  </div>
+
+  <!-- Fase 2 Auto -->
+  <div id="f2a" class="stage">
+    <div class="task-card">
+      <span class="tag tag-auto">Atividade 4 — Loop</span>
+      <p class="task-desc">Agora pinte <strong>30 tijolos</strong> de azul com um único loop. Qual número você digita?</p>
+      <div class="loop-box">
+        <span class="kw">REPITA</span>
+        <input class="loop-input" type="number" id="v2" placeholder="?" min="1" max="100">
+        <span class="kw">VEZES</span>
+        <span class="action-hint">{ 🖌️ pintar azul }</span>
+        <button class="btn" id="btn-v2" onclick="runLoop('v2', 30, 'f2a', 'quiz', 'blue')">Executar</button>
+      </div>
+      <div class="canvas-area" id="area-v2"></div>
+    </div>
+  </div>
+
+  <!-- Quiz -->
+  <div id="quiz" class="stage">
+    <div class="task-card">
+      <span class="tag tag-auto">Atividade 5 — Verificação de Conceito</span>
+      <p class="task-desc" style="margin-bottom:14px;">Responda as perguntas abaixo para mostrar que entendeu o que é um <strong>loop</strong>!</p>
+      <div class="quiz-progress" id="quiz-prog">Pergunta 1 de 3</div>
+      <div class="quiz-pergunta" id="quiz-q"></div>
+      <div class="quiz-opcoes" id="quiz-opts"></div>
+      <div class="quiz-feedback" id="quiz-fb"></div>
+      <button class="btn-prox" id="btn-prox" onclick="proximaPergunta()">Próxima →</button>
+    </div>
+  </div>
+
+  <!-- Fim -->
+  <div id="fim" class="stage">
+    <div class="task-card fim">
+      <div class="fim-icon" id="fim-icon">🏆</div>
+      <div class="fim-title" id="fim-title">Parabéns — Nota 10!</div>
+      <div class="fim-sub" id="fim-sub">
+        Você entendeu como o loop evita trabalho repetitivo.<br>
+        Em vez de clicar 30 vezes, uma única instrução fez tudo!
+      </div>
+      <button class="btn-restart" onclick="reiniciar()">Recomeçar</button>
+    </div>
+  </div>
+
+  <footer>
+    <strong>Profª Adriana Bett Terebinto | São Lourenço do Oeste - SC</strong>
+  </footer>
+</div>
+
+<script>
+  var NOTA_MAX = 10;
+  var nota = NOTA_MAX;
+  var errorsAtivAtual = 0;
+  var cliquesManual = 0;
+  var fases = ['f1m','f1a','f2m','f2a','quiz','fim'];
+  var faseIdx = 0;
+  var TOTAL_DOTS = 5;
+
+  // ── Perguntas do quiz ──────────────────────────────────────────────
+  var perguntas = [
+    {
+      q: 'O que é um LOOP (laço) na programação?',
+      opts: [
+        'Um erro que faz o programa travar.',
+        'Uma estrutura que repete um bloco de instruções várias vezes.',
+        'Um comando para parar o programa imediatamente.',
+        'Um tipo de variável que guarda números.'
+      ],
+      certa: 1,
+      feedbackOk:  '✅ Exato! O loop repete instruções sem precisar escrevê-las várias vezes.',
+      feedbackErr: '❌ Não é isso. Um loop é uma estrutura de repetição: ele executa o mesmo bloco de código quantas vezes você mandar.'
+    },
+    {
+      q: 'Por que usamos loop em vez de repetir o comando manualmente muitas vezes?',
+      opts: [
+        'Porque o computador não entende comandos repetidos.',
+        'Para deixar o código mais curto, organizado e fácil de modificar.',
+        'Porque o loop é mais colorido na tela.',
+        'Para que o programa rode mais devagar.'
+      ],
+      certa: 1,
+      feedbackOk:  '✅ Perfeito! Com o loop, basta mudar um número para alterar quantas vezes algo se repete.',
+      feedbackErr: '❌ Não exatamente. Usamos loop para evitar repetição desnecessária de código: fica menor, mais claro e muito mais fácil de ajustar.'
+    },
+    {
+      q: 'Se você escreve REPITA 5 VEZES { pintar laranja }, quantas ripas serão pintadas?',
+      opts: [
+        '1 ripa — só a primeira.',
+        '10 ripas — o loop dobra o número.',
+        '5 ripas — uma por repetição do loop.',
+        'Nenhuma — o loop precisa de um início e um fim diferentes.'
+      ],
+      certa: 2,
+      feedbackOk:  '✅ Isso mesmo! Cada repetição executa a instrução uma vez, então 5 repetições = 5 ripas pintadas.',
+      feedbackErr: '❌ Cuidado! O loop executa a instrução dentro das chaves { } uma vez a cada repetição. 5 repetições = 5 ripas pintadas.'
+    }
+  ];
+
+  var quizIdx = 0;
+  var quizRespondida = false;
+
+  // ── Utilitários ───────────────────────────────────────────────────
+  function fmt(n) {
+    return Math.max(0, Math.min(NOTA_MAX, n)).toFixed(1).replace('.', ',');
+  }
+
+  function atualizarNota() {
+    var el = document.getElementById('score');
+    el.textContent = fmt(nota);
+    if (nota >= 7) el.style.color = '#15803d';
+    else if (nota >= 5) el.style.color = '#b45309';
+    else el.style.color = '#b91c1c';
+    document.getElementById('prog').style.width = (nota / NOTA_MAX * 100) + '%';
+    var bar = document.getElementById('prog');
+    if (nota >= 7) bar.style.background = '#22c55e';
+    else if (nota >= 5) bar.style.background = '#f59e0b';
+    else bar.style.background = '#ef4444';
+  }
+
+  function descontar(qtd) {
+    nota = Math.max(0, nota - qtd);
+    errorsAtivAtual += qtd;
+    atualizarNota();
+  }
+
+  function toast(msg, tipo) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + (tipo || '');
+    clearTimeout(t._tid);
+    t._tid = setTimeout(function(){ t.className = 'toast'; }, 2600);
+  }
+
+  function atualizarDots(idx) {
+    for (var i = 0; i < TOTAL_DOTS; i++) {
+      var d = document.getElementById('dot' + i);
+      d.className = 'dot' + (i < idx ? ' done' : i === idx ? ' active' : '');
+    }
+  }
+
+  function irPara(prox) {
+    var pAtual = fases[faseIdx];
+    faseIdx = fases.indexOf(prox);
+    errorsAtivAtual = 0;
+    document.getElementById(pAtual).classList.remove('active');
+    document.getElementById(prox).classList.add('active');
+    atualizarDots(faseIdx);
+    prepararArea(prox);
+  }
+
+  // ── Preparar áreas ────────────────────────────────────────────────
+  function prepararArea(fase) {
+    var i, d, area;
+    if (fase === 'f1m') {
+      area = document.getElementById('area-f1m');
+      area.innerHTML = '';
+      for (i = 0; i < 5; i++) {
+        d = criarRipa(false);
+        (function(el){ el.onclick = function(){ clickManual(el, 5, 'f1a', 'orange'); }; })(d);
+        area.appendChild(d);
+      }
+    }
+    if (fase === 'f1a') {
+      area = document.getElementById('area-v1');
+      area.innerHTML = '';
+      for (i = 0; i < 20; i++) area.appendChild(criarRipa(false));
+    }
+    if (fase === 'f2m') {
+      area = document.getElementById('area-f2m');
+      area.innerHTML = '';
+      for (i = 0; i < 6; i++) {
+        d = criarRipa(true);
+        (function(el){ el.onclick = function(){ clickManual(el, 6, 'f2a', 'blue'); }; })(d);
+        area.appendChild(d);
+      }
+    }
+    if (fase === 'f2a') {
+      area = document.getElementById('area-v2');
+      area.innerHTML = '';
+      for (i = 0; i < 30; i++) area.appendChild(criarRipa(true));
+    }
+    if (fase === 'quiz') {
+      quizIdx = 0;
+      mostrarPergunta();
+    }
+    if (fase === 'fim') {
+      mostrarFim();
+    }
+  }
+
+  function criarRipa(tijolo) {
+    var d = document.createElement('div');
+    d.className = 'ripa' + (tijolo ? ' tijolo' : '');
+    return d;
+  }
+
+  // ── Manual ────────────────────────────────────────────────────────
+  function clickManual(el, total, prox, cor) {
+    if (el.classList.contains(cor)) {
+      descontar(0.25);
+      el.style.outline = '2px solid #ef4444';
+      setTimeout(function(){ el.style.outline = ''; }, 500);
+      toast('-0,25 ponto — essa já estava pintada!', 'err');
+      return;
+    }
+    el.classList.add(cor);
+    cliquesManual++;
+    if (cliquesManual >= total) {
+      cliquesManual = 0;
+      toast('Atividade concluída! Vamos automatizar?', 'ok');
+      setTimeout(function(){ irPara(prox); }, 1700);
+    }
+  }
+
+  // ── Loop ──────────────────────────────────────────────────────────
+  function runLoop(idInput, alvo, atual, prox, cor) {
+    var inp = document.getElementById(idInput);
+    var btn = document.getElementById('btn-' + idInput);
+    var val = parseInt(inp.value, 10);
+    var area = document.getElementById('area-' + idInput);
+    var itens = area.querySelectorAll('.ripa');
+
+    if (isNaN(val) || val !== alvo) {
+      inp.classList.add('wrong');
+      setTimeout(function(){ inp.classList.remove('wrong'); }, 400);
+      descontar(0.5);
+      var msg = '';
+      if (isNaN(val)) {
+        msg = '-0,5 ponto — digite um número primeiro!';
+      } else if (val < alvo) {
+        msg = '-0,5 ponto — número menor: o loop vai parar antes da hora!';
+      } else {
+        msg = '-0,5 ponto — número maior: o loop vai repetir demais!';
+      }
+      toast(msg, 'err');
+      return;
+    }
+
+    inp.disabled = true;
+    btn.disabled = true;
+    var i = 0;
+    var iv = setInterval(function(){
+      if (i < itens.length) {
+        itens[i].classList.add(cor);
+        i++;
+      } else {
+        clearInterval(iv);
+        toast('O loop fez tudo perfeitamente!', 'ok');
+        setTimeout(function(){
+          inp.disabled = false;
+          btn.disabled = false;
+          irPara(prox);
+        }, 1700);
+      }
+    }, 38);
+  }
+
+  // ── Quiz ──────────────────────────────────────────────────────────
+  function mostrarPergunta() {
+    quizRespondida = false;
+    var p = perguntas[quizIdx];
+    document.getElementById('quiz-prog').textContent = 'Pergunta ' + (quizIdx + 1) + ' de ' + perguntas.length;
+    document.getElementById('quiz-q').textContent = p.q;
+
+    var fb = document.getElementById('quiz-fb');
+    fb.style.display = 'none'; fb.className = 'quiz-feedback';
+
+    var btnProx = document.getElementById('btn-prox');
+    btnProx.style.display = 'none';
+    btnProx.textContent = quizIdx < perguntas.length - 1 ? 'Próxima →' : 'Ver resultado →';
+
+    var cont = document.getElementById('quiz-opts');
+    cont.innerHTML = '';
+    for (var i = 0; i < p.opts.length; i++) {
+      var btn = document.createElement('button');
+      btn.className = 'quiz-opt';
+      btn.textContent = p.opts[i];
+      btn.setAttribute('data-idx', i);
+      (function(b, idx){
+        b.onclick = function(){ responder(idx); };
+      })(btn, i);
+      cont.appendChild(btn);
+    }
+  }
+
+  function responder(idxEscolhido) {
+    if (quizRespondida) return;
+    quizRespondida = true;
+
+    var p = perguntas[quizIdx];
+    var opts = document.getElementById('quiz-opts').querySelectorAll('.quiz-opt');
+    var fb = document.getElementById('quiz-fb');
+    var acertou = idxEscolhido === p.certa;
+
+    for (var i = 0; i < opts.length; i++) {
+      opts[i].disabled = true;
+      if (i === p.certa) {
+        opts[i].classList.add('certa');
+      } else if (i === idxEscolhido && !acertou) {
+        opts[i].classList.add('errada');
+      } else {
+        opts[i].classList.add('neutra');
+      }
+    }
+
+    if (acertou) {
+      fb.textContent = p.feedbackOk;
+      fb.className = 'quiz-feedback ok';
+      toast('Resposta correta!', 'ok');
+    } else {
+      fb.textContent = p.feedbackErr;
+      fb.className = 'quiz-feedback err';
+      descontar(0.5);
+      toast('-0,5 ponto — resposta incorreta!', 'err');
+    }
+    fb.style.display = 'block';
+    document.getElementById('btn-prox').style.display = 'inline-block';
+  }
+
+  function proximaPergunta() {
+    quizIdx++;
+    if (quizIdx < perguntas.length) {
+      mostrarPergunta();
+    } else {
+      irPara('fim');
+    }
+  }
+
+  // ── Fim ───────────────────────────────────────────────────────────
+  function mostrarFim() {
+    var notaFinal = Math.max(0, Math.min(NOTA_MAX, nota));
+    var icon, titulo, sub;
+    if (notaFinal >= 9) {
+      icon = '🏆'; titulo = 'Excelente — Nota ' + fmt(notaFinal) + '!';
+      sub = 'Você dominou os loops e respondeu certo no quiz. Parabéns!';
+    } else if (notaFinal >= 7) {
+      icon = '😊'; titulo = 'Muito bom — Nota ' + fmt(notaFinal) + '!';
+      sub = 'Você entendeu o conceito de loop! Alguns errinhos, mas ótimo trabalho.';
+    } else if (notaFinal >= 5) {
+      icon = '📚'; titulo = 'Aprovado — Nota ' + fmt(notaFinal);
+      sub = 'Você passou, mas vale revisar o conceito de loop e tentar de novo!';
+    } else {
+      icon = '💪'; titulo = 'Nota ' + fmt(notaFinal) + ' — Tente novamente!';
+      sub = 'Muitos erros desta vez. Releia os enunciados, revise o que é loop e tente de novo!';
+    }
+    document.getElementById('fim-icon').textContent = icon;
+    document.getElementById('fim-title').textContent = titulo;
+    document.getElementById('fim-sub').innerHTML = sub;
+  }
+
+  // ── Reiniciar ─────────────────────────────────────────────────────
+  function reiniciar() {
+    nota = NOTA_MAX;
+    errorsAtivAtual = 0;
+    cliquesManual = 0;
+    quizIdx = 0;
+    faseIdx = 0;
+    atualizarNota();
+    fases.forEach(function(f){ document.getElementById(f).classList.remove('active'); });
+    document.getElementById('f1m').classList.add('active');
+    atualizarDots(0);
+    prepararArea('f1m');
+  }
+
+  atualizarNota();
+  prepararArea('f1m');
+</script>
+</body>
+</html>
